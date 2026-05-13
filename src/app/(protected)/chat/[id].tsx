@@ -1,17 +1,26 @@
-import { useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { MessageInput } from "@/components/chat/MessageInput";
+import { MessageList } from "@/components/chat/MessageList";
+import { StyleSheet } from "react-native";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function ChatScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const { height } = useReanimatedKeyboardAnimation();
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(insets.bottom, -height.value),
+  }));
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Chat {id}</Text>
-    </View>
+    <Animated.View style={[styles.container, animatedStyle]}>
+      <MessageList />
+      <MessageInput />
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20 },
-  title: { fontSize: 22, fontWeight: "bold" },
+  container: { flex: 1, backgroundColor: "#fff" },
 });
