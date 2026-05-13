@@ -22,7 +22,7 @@
       "package": "com.vadinsavin.AIChat"
     },
     "web": {
-      "output": "static",
+      "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

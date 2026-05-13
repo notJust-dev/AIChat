@@ -7,6 +7,8 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+type ApiMessage = { role: "user" | "assistant"; content: string };
+
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === "new";
@@ -24,13 +26,44 @@ export default function ChatScreen() {
     paddingBottom: Math.max(insets.bottom, -height.value),
   }));
 
-  const onSend = (content: string) => {
-    if (isNew) {
-      const newId = createChat(content);
-      router.replace(`/chat/${newId}`);
-      return;
+  const requestAssistantReply = async (
+    chatId: string,
+    history: ApiMessage[]
+  ) => {
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`);
+      }
+      const data = (await response.json()) as { message: ApiMessage };
+      addMessage(chatId, "assistant", data.message.content);
+    } catch (error) {
+      console.error("Failed to get AI response:", error);
     }
-    addMessage(id, "user", content);
+  };
+
+  const onSend = (content: string) => {
+    let chatId: string;
+    let history: ApiMessage[];
+
+    if (isNew) {
+      chatId = createChat(content);
+      router.replace({ pathname: "/chat/[id]", params: { id: chatId } });
+      history = [{ role: "user", content }];
+    } else {
+      chatId = id;
+      addMessage(id, "user", content);
+      history = [
+        ...messages.map((m) => ({ role: m.role, content: m.content })),
+        { role: "user", content },
+      ];
+    }
+
+    void requestAssistantReply(chatId, history);
   };
 
   return (
