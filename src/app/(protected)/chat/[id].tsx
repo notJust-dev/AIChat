@@ -1,7 +1,9 @@
 import { MessageInput } from "@/components/chat/MessageInput";
 import { MessageList } from "@/components/chat/MessageList";
+import { apiUrl } from '@/lib/api';
 import { useChatStore } from "@/store/chatStore";
 import { router, useLocalSearchParams } from "expo-router";
+import { fetch } from "expo/fetch";
 import { StyleSheet } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -16,6 +18,7 @@ export default function ChatScreen() {
   const chat = useChatStore((s) => (isNew ? undefined : s.chats[id]));
   const createChat = useChatStore((s) => s.createChat);
   const addMessage = useChatStore((s) => s.addMessage);
+  const appendToMessage = useChatStore((s) => s.appendToMessage);
 
   const messages = chat?.messages ?? [];
 
@@ -26,23 +29,38 @@ export default function ChatScreen() {
     paddingBottom: Math.max(insets.bottom, -height.value),
   }));
 
-  const requestAssistantReply = async (
+  const streamAssistantReply = async (
     chatId: string,
-    history: ApiMessage[]
+    history: ApiMessage[],
   ) => {
+    const assistantId = addMessage(chatId, "assistant", "");
+
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch(apiUrl("/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
       });
-      if (!response.ok) {
+
+      if (!response.ok || !response.body) {
         throw new Error(`API error: ${response.status}`);
       }
-      const data = (await response.json()) as { message: ApiMessage };
-      addMessage(chatId, "assistant", data.message.content);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        if (chunk) appendToMessage(chatId, assistantId, chunk);
+      }
+
+      const tail = decoder.decode();
+      if (tail) appendToMessage(chatId, assistantId, tail);
     } catch (error) {
-      console.error("Failed to get AI response:", error);
+      console.error("Failed to stream AI response:", error);
+      appendToMessage(chatId, assistantId, "\n\n_Error generating response._");
     }
   };
 
@@ -63,7 +81,7 @@ export default function ChatScreen() {
       ];
     }
 
-    void requestAssistantReply(chatId, history);
+    void streamAssistantReply(chatId, history);
   };
 
   return (

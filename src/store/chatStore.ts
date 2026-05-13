@@ -20,7 +20,8 @@ export type Chat = {
 type ChatState = {
   chats: Record<string, Chat>;
   createChat: (firstMessage: string) => string;
-  addMessage: (chatId: string, role: Message["role"], content: string) => void;
+  addMessage: (chatId: string, role: Message["role"], content: string) => string;
+  appendToMessage: (chatId: string, messageId: string, chunk: string) => void;
 };
 
 const sqliteStorage = {
@@ -53,19 +54,36 @@ export const useChatStore = create<ChatState>()(
         return id;
       },
       addMessage: (chatId, role, content) => {
+        const messageId = Crypto.randomUUID();
+        const createdAt = Date.now();
         set((state) => {
           const chat = state.chats[chatId];
           if (!chat) return state;
-          const message: Message = {
-            id: Crypto.randomUUID(),
-            role,
-            content,
-            createdAt: Date.now(),
-          };
+          const message: Message = { id: messageId, role, content, createdAt };
           return {
             chats: {
               ...state.chats,
               [chatId]: { ...chat, messages: [...chat.messages, message] },
+            },
+          };
+        });
+        return messageId;
+      },
+      appendToMessage: (chatId, messageId, chunk) => {
+        set((state) => {
+          const chat = state.chats[chatId];
+          if (!chat) return state;
+          return {
+            chats: {
+              ...state.chats,
+              [chatId]: {
+                ...chat,
+                messages: chat.messages.map((m) =>
+                  m.id === messageId
+                    ? { ...m, content: m.content + chunk }
+                    : m
+                ),
+              },
             },
           };
         });

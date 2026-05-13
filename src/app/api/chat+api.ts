@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
       return Response.json(
         { error: "messages must be a non-empty array" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
       console.error("/api/chat: OPENAI_API_KEY is not set");
       return Response.json(
         { error: "Server is missing OPENAI_API_KEY" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -34,24 +34,33 @@ export async function POST(request: Request) {
 
     const completion = await openai.chat.completions.create({
       model: MODEL,
+      stream: true,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         ...body.messages.map((m) => ({ role: m.role, content: m.content })),
       ],
     });
 
-    const content = completion.choices[0]?.message?.content?.trim();
-    if (!content) {
-      return Response.json(
-        { error: "Empty response from model" },
-        { status: 502 }
-      );
-    }
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          for await (const part of completion) {
+            const delta = part.choices[0]?.delta?.content;
+            if (delta) controller.enqueue(encoder.encode(delta));
+          }
+          controller.close();
+        } catch (error) {
+          console.error("/api/chat stream error:", error);
+          controller.error(error);
+        }
+      },
+    });
 
-    return Response.json({
-      message: {
-        role: "assistant" as const,
-        content,
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
       },
     });
   } catch (error) {
