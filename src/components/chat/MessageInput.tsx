@@ -2,12 +2,18 @@ import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
-export function MessageInput() {
+type Props = {
+  onSend: (content: string) => void;
+};
+
+export function MessageInput({ onSend }: Props) {
   const [text, setText] = useState("");
   const canSend = text.trim().length > 0;
 
-  const onSend = () => {
-    if (!canSend) return;
+  const handleSend = () => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    onSend(trimmed);
     setText("");
   };
 
@@ -23,7 +29,7 @@ export function MessageInput() {
       />
       <Pressable
         style={[styles.button, !canSend && styles.buttonDisabled]}
-        onPress={onSend}
+        onPress={handleSend}
         disabled={!canSend}
         hitSlop={8}
       >

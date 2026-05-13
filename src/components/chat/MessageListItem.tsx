@@ -1,10 +1,5 @@
+import { Message } from "@/store/chatStore";
 import { StyleSheet, Text, View } from "react-native";
-
-export type Message = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-};
 
 export function MessageListItem({ message }: { message: Message }) {
   if (message.role === "assistant") {
